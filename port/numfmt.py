@@ -125,8 +125,55 @@ def nf_popcount(x):
     return str(bin(_strtoul10(x)).count("1"))
 
 
+_LONG_MIN = -(2 ** 63)
+_LONG_MAX = 2 ** 63 - 1
+_WS = " \t\n\v\f\r"
+
+
+def _strtol10(s):
+    """C strtol(s, NULL, 10): optional leading whitespace, one sign, decimal digits;
+    stops at the first non-digit; no digits gives 0; overflow clamps to LONG_MIN/LONG_MAX."""
+    i, n = 0, len(s)
+    while i < n and s[i] in _WS:
+        i += 1
+    sign = 1
+    if i < n and s[i] in "+-":
+        if s[i] == "-":
+            sign = -1
+        i += 1
+    v = 0
+    while i < n and "0" <= s[i] <= "9":
+        v = v * 10 + (ord(s[i]) - 48)
+        i += 1
+    v *= sign
+    if v > _LONG_MAX:
+        v = _LONG_MAX
+    elif v < _LONG_MIN:
+        v = _LONG_MIN
+    return v
+
+
+def _atoi(s):
+    """C atoi(s) is (int)strtol(s, NULL, 10): the saturated long, cast to int (low 32 bits)."""
+    v = _strtol10(s) & 0xFFFFFFFF
+    return v - (1 << 32) if v >= (1 << 31) else v
+
+
 def nf_to_base(n, base):
-    raise NotImplementedError
+    """numfmt_cli to_base N B: N in base B with lower-case digits and a leading '-';
+    empty when B is outside 2..36. N parses like atol(), B like atoi()."""
+    n, base = _strtol10(n), _atoi(base)
+    if base < 2 or base > 36:
+        return ""
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    m = (-n) % (1 << 64) if n < 0 else n
+    tmp = ""
+    while True:
+        tmp = digits[m % base] + tmp
+        m //= base
+        if not m:
+            break
+    return ("-" if n < 0 else "") + tmp
 
 
 def nf_parse_int(s):
