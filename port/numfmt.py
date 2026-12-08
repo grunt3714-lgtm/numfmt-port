@@ -212,4 +212,18 @@ def nf_parse_int(s):
 
 
 def nf_crc8(s):
-    raise NotImplementedError
+    """CRC-8, polynomial 0x07, initial value 0, no reflection, as in ref/numfmt.c.
+
+    The C loops over the string's bytes; the argument arrives here as text, so
+    match the bytes the CLI would have seen (UTF-8, with undecodable bytes
+    passed through unchanged).
+    """
+    crc = 0
+    for byte in s.encode("utf-8", "surrogateescape"):
+        crc ^= byte
+        for _ in range(8):
+            if crc & 0x80:
+                crc = ((crc << 1) ^ 0x07) & 0xff
+            else:
+                crc = (crc << 1) & 0xff
+    return str(crc)
