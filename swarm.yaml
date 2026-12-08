@@ -38,6 +38,10 @@ checks:
      generator_command: "python3 ref/gen.py parse_int", reference_command: "python3 ref/run.py parse_int", command: "python3 port/run.py parse_int"}
   - {id: diff_crc8, kind: differential, runner: ci, required: false, cases: 200, timeout_s: 300,
      generator_command: "python3 ref/gen.py crc8", reference_command: "python3 ref/run.py crc8", command: "python3 port/run.py crc8"}
+  - {id: diff_collatz, kind: differential, runner: ci, required: false, cases: 200, timeout_s: 300,
+     generator_command: "python3 ref/gen.py collatz", reference_command: "python3 ref/run.py collatz", command: "python3 port/run.py collatz"}
+  - {id: diff_rot13, kind: differential, runner: ci, required: false, cases: 200, timeout_s: 300,
+     generator_command: "python3 ref/gen.py rot13", reference_command: "python3 ref/run.py rot13", command: "python3 port/run.py rot13"}
 
 protected_paths: [ref/**, port/run.py, scripts/**]
 
@@ -99,4 +103,6 @@ parity:
     - {id: to_base, what: "nf_to_base() prints what the C nf_to_base() prints", kind: function, checks: [diff_to_base]}
     - {id: parse_int, what: "nf_parse_int() prints what the C nf_parse_int() prints", kind: function, checks: [diff_parse_int]}
     - {id: crc8, what: "nf_crc8() prints what the C nf_crc8() prints", kind: function, checks: [diff_crc8]}
+    - {id: collatz, what: "nf_collatz() prints what the C nf_collatz() prints", kind: function, checks: [diff_collatz]}
+    - {id: rot13, what: "nf_rot13() prints what the C nf_rot13() prints", kind: function, checks: [diff_rot13]}
     - {id: coverage, what: "every function ref/numfmt.h exports is listed", kind: coverage, checks: [surface]}
