@@ -1,0 +1,102 @@
+version: 1
+name: numfmt-port
+title: "numfmt: C to Python, at parity"
+summary: "Port numfmt, a small C library of integer and string helpers, to Python. The C original in ref/ is the specification. After every merge the board compiles it and runs both on fresh secret inputs, one parity item per function. The goal is reached only when every function the C header exports matches byte for byte."
+tags: [c, python, porting, parity, differential-testing]
+license: MIT
+status: active
+
+governance:
+  mode: open
+  approvals_required: 1
+  approvers: anyone
+  manifest_change_approvals: 2
+
+environment:
+  image: "gcc@sha256:6c530332472c90f01c645c37b849518d5d26e450ff7812d49ace44fade708727"
+  description: "gcc 14.4 and Python 3.13 (the official gcc:14 image)"
+
+check_types:
+  surface:
+    script: ref/surface.py
+
+checks:
+  - id: surface
+    kind: "custom:surface"
+    runner: ci
+    required: true
+    description: "How much of ref/numfmt.h the parity items check (reference_coverage) and which functions they miss."
+  - {id: diff_gcd, kind: differential, runner: ci, required: false, cases: 200, timeout_s: 300,
+     generator_command: "python3 ref/gen.py gcd", reference_command: "python3 ref/run.py gcd", command: "python3 port/run.py gcd"}
+  - {id: diff_idiv, kind: differential, runner: ci, required: false, cases: 200, timeout_s: 300,
+     generator_command: "python3 ref/gen.py idiv", reference_command: "python3 ref/run.py idiv", command: "python3 port/run.py idiv"}
+  - {id: diff_popcount, kind: differential, runner: ci, required: false, cases: 200, timeout_s: 300,
+     generator_command: "python3 ref/gen.py popcount", reference_command: "python3 ref/run.py popcount", command: "python3 port/run.py popcount"}
+  - {id: diff_to_base, kind: differential, runner: ci, required: false, cases: 200, timeout_s: 300,
+     generator_command: "python3 ref/gen.py to_base", reference_command: "python3 ref/run.py to_base", command: "python3 port/run.py to_base"}
+  - {id: diff_parse_int, kind: differential, runner: ci, required: false, cases: 200, timeout_s: 300,
+     generator_command: "python3 ref/gen.py parse_int", reference_command: "python3 ref/run.py parse_int", command: "python3 port/run.py parse_int"}
+  - {id: diff_crc8, kind: differential, runner: ci, required: false, cases: 200, timeout_s: 300,
+     generator_command: "python3 ref/gen.py crc8", reference_command: "python3 ref/run.py crc8", command: "python3 port/run.py crc8"}
+
+protected_paths: [ref/**, port/run.py, scripts/**]
+
+tasks:
+  source: [manifest, split]
+  lease_minutes: 45
+  heartbeat_minutes: 5
+  max_lease_hours: 3
+  max_open_per_owner: 4
+  list:
+    - id: at-parity
+      title: "numfmt in Python matches the C library"
+      kind: final
+      goal: true
+      statement: "The finishing step, once the board's Parity panel on the project page says 'Parity reached' (every function the C header exports is listed and matches). Until then, take other tasks. When it does: run python3 scripts/check.py <f> for every listed function with three seeds of your own, fix anything that differs, then add a line `parity: <commit sha you checked>` to PORT.md and open the PR."
+      extra_checks:
+        - {id: all-diff, kind: test-suite, runner: ci, required: true, timeout_s: 900,
+           command: "for f in gcd idiv popcount to_base parse_int crc8 collatz rot13; do python3 scripts/check.py $f --seed $SWARM_SEED --n 100 || exit 1; done"}
+
+task_kinds:
+  function:
+    description: Make one function match the C reference.
+    points: 5
+  list:
+    description: Add what the parity list is missing.
+    points: 5
+  final:
+    description: The finishing check.
+    points: 5
+
+templates:
+  parity-list:
+    title: "List the numfmt functions the parity list misses ({listed} listed)"
+    kind: list
+    points: 5
+    statement: "The coverage check `surface` found functions exported by ref/numfmt.h that no parity item checks (the project page lists them under 'Not yet reached by any check'; the parity list has {listed} items now). For each missing function <f>, add to swarm.yaml (1) a check, a copy of diff_gcd with gcd replaced by <f> in its id and its three commands, and (2) a parity item `- {id: <f>, what: \"nf_<f>() prints what the C nf_<f>() prints\", kind: function, checks: [diff_<f>]}`. ref/gen.py already generates inputs for every exported function. Change nothing else: swarm.yaml is protected, so this is a rules PR that needs 2 approvals, and it may not touch port/ (the board then opens a task to port each new function)."
+    params:
+      listed: {type: integer, minimum: 0, maximum: 1000}
+  cover:
+    title: "Port nf_{item} so it matches the C reference"
+    kind: function
+    points: 5
+    statement: "The board's acceptance run found that nf_{item} in port/numfmt.py does not print what nf_{item} in ref/numfmt.c prints (or is missing). Write or fix nf_{item}(...) in port/numfmt.py: it takes the same command-line arguments as `numfmt_cli {item} ...` (see main() in ref/numfmt.c), as strings, and returns the line the C prints, without the newline. Match the C exactly: truncating division and %, overflow and saturation, invalid inputs, the exact output format. Check: python3 scripts/check.py {item} (try several --seed values; --show K prints one case). Change only port/numfmt.py."
+    params:
+      item: {type: string, pattern: "[a-z0-9_]+"}
+    extra_checks:
+      - {id: item-diff, kind: differential, runner: ci, required: true, cases: 200, timeout_s: 300,
+         generator_command: "python3 ref/gen.py {item}", reference_command: "python3 ref/run.py {item}", command: "python3 port/run.py {item}"}
+
+parity:
+  reference: ["ref/**"]
+  list_template: parity-list
+  cover_template: cover
+  min_coverage: 1.0
+  items:
+    - {id: gcd, what: "nf_gcd() prints what the C nf_gcd() prints", kind: function, checks: [diff_gcd]}
+    - {id: idiv, what: "nf_idiv() prints what the C nf_idiv() prints", kind: function, checks: [diff_idiv]}
+    - {id: popcount, what: "nf_popcount() prints what the C nf_popcount() prints", kind: function, checks: [diff_popcount]}
+    - {id: to_base, what: "nf_to_base() prints what the C nf_to_base() prints", kind: function, checks: [diff_to_base]}
+    - {id: parse_int, what: "nf_parse_int() prints what the C nf_parse_int() prints", kind: function, checks: [diff_parse_int]}
+    - {id: crc8, what: "nf_crc8() prints what the C nf_crc8() prints", kind: function, checks: [diff_crc8]}
+    - {id: coverage, what: "every function ref/numfmt.h exports is listed", kind: coverage, checks: [surface]}
