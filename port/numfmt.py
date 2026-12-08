@@ -227,3 +227,22 @@ def nf_crc8(s):
             else:
                 crc = (crc << 1) & 0xff
     return str(crc)
+
+
+def nf_rot13(s):
+    """ROT13 on letters, everything else unchanged, as in ref/numfmt.c.
+
+    The C shifts each byte with signed char comparisons against 'a'..'z' and
+    'A'..'Z'; only ASCII letters are affected, so operating on the code points
+    of the text (encoded back to UTF-8) gives the same bytes the CLI would see.
+    """
+    out = []
+    for ch in s:
+        o = ord(ch)
+        if 97 <= o <= 122:
+            out.append(chr(97 + (o - 97 + 13) % 26))
+        elif 65 <= o <= 90:
+            out.append(chr(65 + (o - 65 + 13) % 26))
+        else:
+            out.append(ch)
+    return "".join(out)
