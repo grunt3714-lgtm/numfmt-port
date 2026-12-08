@@ -246,3 +246,24 @@ def nf_rot13(s):
         else:
             out.append(ch)
     return "".join(out)
+
+
+def _wrap64(v):
+    """Reduce v to the signed 64-bit range the way C's long arithmetic wraps."""
+    v &= (1 << 64) - 1
+    return v - (1 << 64) if v >= (1 << 63) else v
+
+
+def nf_collatz(n):
+    """numfmt_cli collatz N: the number of steps to reach 1, or -1 for N <= 0.
+    N parses like C atol(); the iteration is 3n+1 on odd, n/2 on even, with C's
+    truncating % and signed 64-bit wraparound, so large inputs can turn negative
+    and follow the reference's wrapped trajectory."""
+    n = _atol(n)
+    if n <= 0:
+        return "-1"
+    steps = 0
+    while n != 1:
+        n = _wrap64(3 * n + 1) if n % 2 else n // 2
+        steps += 1
+    return str(steps)
