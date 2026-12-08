@@ -177,7 +177,38 @@ def nf_to_base(n, base):
 
 
 def nf_parse_int(s):
-    raise NotImplementedError
+    """numfmt_cli parse_int S: prints the value nf_parse_int() returns and its *end index.
+    Like strtol(s, &e, 10): skips leading spaces and tabs only, one sign, digits until the
+    first non-digit; saturates at LONG_MIN/LONG_MAX; end is the index just past the last
+    digit, or 0 when there are no digits at all."""
+    i, n = 0, len(s)
+    neg = False
+    any_digits = False
+    acc = 0
+    over = False
+    while i < n and s[i] in " \t":
+        i += 1
+    if i < n and s[i] in "+-":
+        neg = s[i] == "-"
+        i += 1
+    lim = (1 << 63) if neg else (1 << 63) - 1
+    while i < n and "0" <= s[i] <= "9":
+        d = ord(s[i]) - 48
+        any_digits = True
+        if not over and acc > (lim - d) // 10:
+            over = True
+        if not over:
+            acc = acc * 10 + d
+        i += 1
+    if not any_digits:
+        return "0 0"
+    if over:
+        v = -(1 << 63) if neg else (1 << 63) - 1
+    else:
+        v = (-acc) % (1 << 64) if neg else acc
+        if v >= (1 << 63):
+            v -= 1 << 64
+    return "%d %d" % (v, i)
 
 
 def nf_crc8(s):
